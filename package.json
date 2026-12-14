@@ -1,0 +1,26 @@
+{
+  "name": "@maros774/tasks",
+  "version": "0.1.0",
+  "description": "A task board and GitHub status panel that a coding agent keeps up to date over MCP",
+  "type": "module",
+  "license": "MIT",
+  "bin": {
+    "tasks": "bin/tasks.mjs"
+  },
+  "files": [
+    "bin",
+    "src",
+    "web"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test \"test/*.test.mjs\"",
+    "start": "node bin/tasks.mjs serve"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "4.6.7"
+  }
+}

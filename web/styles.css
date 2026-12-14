@@ -1,0 +1,167 @@
+/* MR Liquid: pure black, lime accent, frosted glass. */
+:root {
+  --bg: #000;
+  --surface: #0b0b0b;
+  --surface-hover: #131313;
+  --tip: #1c1c1c;
+  --line: #1f1f1f;
+  --edge: #2a2a2a;
+  --edge-strong: #3a3a3a;
+  --text: #f5f5f5;
+  --text-2: #d4d4d4;
+  --dim: #8f8f8f;
+  --accent: #c6ff00;
+  --ok: #3ddc84;
+  --bad: #ff7373;
+  --run: #f5b301;
+  --agent: #a78bfa;
+  --radius: 16px;
+  --mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--text-2); }
+body { font: 15px/1.45 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: inherit; text-decoration: none; }
+a:hover { text-decoration: underline; text-decoration-color: var(--edge-strong); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: 6px; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 0; }
+
+.backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background:
+    radial-gradient(40vmax 40vmax at 85% 8%, rgb(198 255 0 / 0.14), transparent 60%),
+    radial-gradient(45vmax 45vmax at 5% 95%, rgb(0 200 170 / 0.12), transparent 60%);
+}
+
+.panel {
+  position: relative;
+  z-index: 1;
+  max-width: 720px;
+  margin: 32px auto;
+  padding: 24px 28px 28px;
+  border: 1px solid var(--edge);
+  border-radius: 28px;
+  background: rgb(0 0 0 / 0.72);
+  backdrop-filter: blur(24px) saturate(140%);
+}
+@media (max-width: 760px) {
+  .panel { margin: 0; border-radius: 0; border-inline: 0; padding: 18px 16px; }
+}
+
+.head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 600; color: var(--text); }
+.sync { font: 13px var(--mono); color: var(--dim); }
+.sync:hover { color: var(--text-2); }
+.error { margin: 10px 0 0; font-size: 13px; color: var(--bad); }
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-top: 18px;
+  padding: 4px;
+  border: 1px solid var(--edge);
+  border-radius: 14px;
+  background: var(--surface);
+}
+.segmented button { padding: 8px 0; border-radius: 10px; font-weight: 600; color: var(--text-2); }
+.segmented button .count { margin-left: 6px; font: 13px var(--mono); color: var(--accent); }
+.segmented button[aria-pressed="true"] { background: var(--accent); color: #000; }
+.segmented button[aria-pressed="true"] .count { color: #3f4f00; }
+
+.heading { display: flex; justify-content: space-between; margin: 26px 0 6px; font: 12px var(--mono); letter-spacing: 0.12em; color: var(--dim); text-transform: uppercase; }
+.hint { margin: 6px 0; font-size: 13px; color: var(--dim); }
+
+.chip { display: inline-block; padding: 1px 8px; border: 1px solid var(--edge-strong); border-radius: 8px; font: 12px var(--mono); color: var(--text-2); white-space: nowrap; }
+
+.card {
+  margin-top: 10px;
+  padding: 14px 16px;
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: background-color 0.15s ease;
+}
+.card:hover { background: var(--surface-hover); }
+.card.mine { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.card-title { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.card-title .title { flex: 1; min-width: 0; font-weight: 600; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.bar { height: 3px; margin: 10px 0 6px; border-radius: 3px; background: #262626; overflow: hidden; }
+.bar > span { display: block; height: 100%; background: var(--accent); border-radius: 3px; }
+.steps { list-style: none; margin: 0; padding: 0; }
+.steps li { display: flex; align-items: center; gap: 10px; padding: 3px 0; }
+.steps li.done { color: var(--dim); text-decoration: line-through; }
+.next { margin-top: 6px; font: 13px var(--mono); color: var(--dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.rows { list-style: none; margin: 0; padding: 0; }
+.row { position: relative; display: flex; align-items: center; gap: 12px; padding: 10px 6px; border-radius: 10px; }
+.row + .row { border-top: 1px solid var(--line); }
+.row:hover, .row:focus-within { background: var(--surface-hover); }
+.row .body { flex: 1; min-width: 0; }
+.row .title { display: block; font-weight: 500; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.row .num { color: var(--dim); font-variant-numeric: tabular-nums; }
+.meta { display: flex; align-items: center; gap: 8px; margin-top: 3px; font-size: 13px; color: var(--dim); min-width: 0; }
+.meta .move { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.meta .move.strong { font-weight: 600; }
+.marks { display: flex; align-items: center; gap: 8px; flex: none; }
+
+.faces { display: flex; }
+.face {
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  margin-left: -7px;
+  border: 1.5px solid var(--dim);
+  border-radius: 50%;
+  background: #0a0a0a;
+  font: 600 10px var(--sans);
+  color: var(--text-2);
+}
+.face:first-child { margin-left: 0; }
+
+/* The hover card: opaque, over the rows below, never clipped by the panel. */
+.tip {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% - 4px);
+  left: 36px;
+  right: 6px;
+  display: none;
+  padding: 10px 12px;
+  border: 1px solid var(--edge-strong);
+  border-radius: 12px;
+  background: var(--tip);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.6);
+  font-size: 13px;
+  color: var(--text-2);
+}
+.tip p { margin: 2px 0; }
+.row:hover > .tip, .row:focus-within > .tip { display: block; }
+
+details.group { margin-top: 14px; }
+details.group > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 4px;
+  list-style: none;
+  cursor: pointer;
+  color: var(--text-2);
+}
+details.group > summary::-webkit-details-marker { display: none; }
+details.group > summary .count { font: 13px var(--mono); color: var(--dim); }
+details.group > summary .chev { display: inline-block; width: 1.2em; transition: transform 0.15s ease; color: var(--dim); }
+details.group[open] > summary .chev { transform: rotate(90deg); }
+
+.more { display: flex; gap: 14px; margin-top: 8px; font-size: 13px; color: var(--dim); }
+.more a { color: var(--text-2); }
+
+svg.icon { flex: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; }
+}
