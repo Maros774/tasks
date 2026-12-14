@@ -44,3 +44,35 @@ test("a folder the user made by hand is made private too, and the board file wit
     process.env.TASKS_HOME = before;
   }
 });
+
+test("the day list lives in todos.json, so writing the board leaves it alone", async () => {
+  const home = join(root, "split");
+  const before = process.env.TASKS_HOME;
+  process.env.TASKS_HOME = home;
+  try {
+    await changeBoard({ action: "todo-add", text: "Call back" });
+    // What an older tasks (0.1.0) does: write board.json as { tasks } alone.
+    await writeFile(join(home, "board.json"), JSON.stringify({ tasks: [] }));
+    await changeBoard({ action: "upsert", task });
+    const { todos } = JSON.parse(await readFile(join(home, "todos.json"), "utf8"));
+    assert.deepEqual(todos.map((t) => t.text), ["Call back"]);
+    assert.equal(JSON.parse(await readFile(join(home, "board.json"), "utf8")).todos, undefined);
+  } finally {
+    process.env.TASKS_HOME = before;
+  }
+});
+
+test("a broken todos.json stops only the day list; the board still changes", async () => {
+  const home = join(root, "broken-todos");
+  const before = process.env.TASKS_HOME;
+  process.env.TASKS_HOME = home;
+  try {
+    await mkdir(home, { recursive: true });
+    await writeFile(join(home, "todos.json"), "not json");
+    const result = await changeBoard({ action: "upsert", task });
+    assert.ok(result.board.some((t) => t.id === task.id));
+    await assert.rejects(changeBoard({ action: "todo-add", text: "x" }), /todos\.json/);
+  } finally {
+    process.env.TASKS_HOME = before;
+  }
+});

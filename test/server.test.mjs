@@ -85,3 +85,17 @@ test("a broken GitHub cache neither stops the panel nor the agent's tool", async
   const github = JSON.parse(await readFile(join(home, "github.json"), "utf8"));
   assert.deepEqual(github.prs, []);
 });
+
+test("the page ticks a todo through the action endpoint; foreign origins cannot", async () => {
+  const added = await client.callTool({ name: "tasks", arguments: { action: "todo-add", text: "Call back" } });
+  const id = JSON.parse(added.content[0].text.split("\n")[1])[0].id;
+  const body = JSON.stringify({ action: "todo-done", id, done: true });
+  const evil = await fetch(`http://127.0.0.1:${port}/api/action`, { method: "POST", headers: { "x-tasks": "1", origin: "https://evil.example" }, body });
+  assert.equal(evil.status, 403);
+  const plain = await fetch(`http://127.0.0.1:${port}/api/action`, { method: "POST", body });
+  assert.equal(plain.status, 403);
+  const ok = await fetch(`http://127.0.0.1:${port}/api/action`, { method: "POST", headers: { "x-tasks": "1" }, body });
+  assert.equal(ok.status, 200);
+  const state = await (await fetch(`http://127.0.0.1:${port}/api/state`)).json();
+  assert.deepEqual(state.todos.map((t) => [t.text, t.done]), [["Call back", true]]);
+});

@@ -11,7 +11,7 @@ const HELP = `tasks — a task board and GitHub status panel an agent keeps up t
   tasks serve   only the panel, http://127.0.0.1:4777
   tasks open    open the panel in the browser
 
-Settings: ~/.tasks/config.json (repos, repoAliases, people, port, syncMinutes)`;
+Settings: ~/.tasks/config.json (repos, repoAliases, repoColors, people, port, syncMinutes)`;
 
 const command = process.argv[2] ?? "mcp";
 

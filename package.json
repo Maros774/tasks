@@ -1,6 +1,6 @@
 {
   "name": "@maros774/tasks",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "A task board and GitHub status panel that a coding agent keeps up to date over MCP",
   "type": "module",
   "license": "MIT",

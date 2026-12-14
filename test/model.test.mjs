@@ -70,3 +70,70 @@ test("the board takes only valid tasks and keeps only known fields", () => {
   assert.match(applyAction(added.board, { action: "replace", tasks: [{ id: "x", title: "X", group: "now" }, { id: "x", title: "Y", group: "now" }] }).error, /duplicate/);
   assert.deepEqual(applyAction(added.board, { action: "remove", id: "a" }).board, []);
 });
+
+test("the day's list: undone items carry over, finished ones from earlier days go", async () => {
+  const { applyTodoAction, rollTodos, edgeOf } = await import("../src/model.mjs");
+  const list = [
+    { id: "a", text: "old done", done: true, day: "2026-12-13" },
+    { id: "b", text: "old open", done: false, day: "2026-12-13" },
+    { id: "c", text: "today done", done: true, day: "2026-12-14" },
+  ];
+  assert.deepEqual(rollTodos(list, "2026-12-14").map((t) => t.id), ["b", "c"]);
+  const added = applyTodoAction(list, { action: "todo-add", text: " new ", repo: "shop" }, "2026-12-14", 1000);
+  assert.deepEqual(added.shown.map((t) => t.text), ["old open", "today done", "new"]);
+  // The finished item of yesterday stays stored, hidden, so a repeated import finds it.
+  assert.deepEqual(added.todos.map((t) => t.text), ["old done", "old open", "today done", "new"]);
+  assert.equal(added.todos.at(-1).day, "2026-12-14");
+  assert.equal(added.todos.at(-1).repo, "shop");
+  assert.equal(applyTodoAction(list, { action: "todo-done", id: "b" }, "2026-12-14", 1).todos[0].done, true);
+  assert.match(applyTodoAction(list, { action: "todo-done", id: "a" }, "2026-12-14", 1).error, /no todo a/);
+  assert.match(applyTodoAction(list, { action: "todo-add", text: " " }, "2026-12-14", 1).error, /needs text/);
+  const replaced = applyTodoAction(list, { action: "todo-replace", todos: [{ text: "x", day: "1999-01-01" }] }, "2026-12-14", 1);
+  assert.deepEqual(replaced.shown.map((t) => [t.text, t.day, t.done]), [["x", "2026-12-14", false]]);
+  assert.equal(edgeOf("#2dd4bf"), "#0e4039");
+});
+
+test("an item carried over and ticked today stays until the day ends", async () => {
+  const { applyTodoAction, rollTodos } = await import("../src/model.mjs");
+  const list = [{ id: "b", text: "old open", done: false, day: "2026-12-13" }];
+  const ticked = applyTodoAction(list, { action: "todo-done", id: "b" }, "2026-12-14", 1).todos;
+  assert.deepEqual(ticked.map((t) => [t.id, t.done, t.doneOn]), [["b", true, "2026-12-14"]]);
+  assert.equal(rollTodos(ticked, "2026-12-14").length, 1);
+  assert.equal(rollTodos(ticked, "2026-12-15").length, 0);
+  const reopened = applyTodoAction(ticked, { action: "todo-done", id: "b", done: false }, "2026-12-14", 1).todos;
+  assert.equal(reopened[0].doneOn, undefined);
+});
+
+test('"add" never replaces a task that is already on the board', () => {
+  const board = [{ id: "a", title: "Newer", group: "now" }];
+  const kept = applyAction(board, { action: "add", task: { id: "a", title: "Older", group: "backlog" } });
+  assert.equal(kept.board, board);
+  const added = applyAction(board, { action: "add", task: { id: "b", title: "B", group: "next" } });
+  assert.deepEqual(added.board.map((t) => t.id), ["a", "b"]);
+});
+
+test("an import with ids can be repeated without duplicates", async () => {
+  const { applyTodoAction } = await import("../src/model.mjs");
+  const first = applyTodoAction([], { action: "todo-add", id: "old1", text: "From Tasky", day: "2026-12-13" }, "2026-12-14", 1).todos;
+  const again = applyTodoAction(first, { action: "todo-add", id: "old1", text: "From Tasky", day: "2026-12-13" }, "2026-12-14", 2);
+  assert.equal(again.todos, first);
+  assert.deepEqual(first.map((t) => [t.id, t.day]), [["old1", "2026-12-13"]]);
+});
+
+test("a repeated import never reopens an item finished since", async () => {
+  const { applyTodoAction, rollTodos } = await import("../src/model.mjs");
+  const imported = applyTodoAction([], { action: "todo-add", id: "old1", text: "From Tasky", day: "2026-12-13" }, "2026-12-14", 1).todos;
+  const ticked = applyTodoAction(imported, { action: "todo-done", id: "old1" }, "2026-12-14", 2).todos;
+  // Next day it is hidden, but still stored, so the import finds it and adds nothing.
+  assert.equal(rollTodos(ticked, "2026-12-15").length, 0);
+  const again = applyTodoAction(ticked, { action: "todo-add", id: "old1", text: "From Tasky", day: "2026-12-13" }, "2026-12-15", 3);
+  assert.equal(again.todos, ticked);
+  // After the keeping time it is gone from storage at the next change, but its id is
+  // remembered as imported, so even a much later import adds nothing.
+  const later = applyTodoAction(ticked, { action: "todo-add", text: "New" }, "2027-02-01", 4).todos;
+  assert.deepEqual(later.map((t) => t.text), ["New"]);
+  const first = applyTodoAction([], { action: "todo-add", id: "old1", text: "From Tasky", day: "2026-12-13" }, "2026-12-14", 1);
+  assert.deepEqual(first.imported, ["old1"]);
+  const late = applyTodoAction(later, { action: "todo-add", id: "old1", text: "From Tasky", day: "2026-12-13" }, "2027-02-01", 5, first.imported);
+  assert.equal(late.todos, later);
+});

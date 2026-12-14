@@ -75,6 +75,14 @@ button { font: inherit; color: inherit; background: none; border: 0; cursor: poi
 .heading { display: flex; justify-content: space-between; margin: 26px 0 6px; font: 12px var(--mono); letter-spacing: 0.12em; color: var(--dim); text-transform: uppercase; }
 .hint { margin: 6px 0; font-size: 13px; color: var(--dim); }
 
+.heading.accent { color: var(--accent); }
+.todos { list-style: none; margin: 0; padding: 0; }
+.todo { display: flex; align-items: center; gap: 10px; padding: 4px 6px; margin: 0 -6px; border-radius: 8px; }
+.todo:hover { background: #111; }
+.todo .text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text); }
+.todo.done .text { color: var(--dim); text-decoration: line-through; }
+.todo .since { font: 12px var(--mono); color: var(--run); white-space: nowrap; }
+.tick { display: inline-flex; }
 .chip { display: inline-block; padding: 1px 8px; border: 1px solid var(--edge-strong); border-radius: 8px; font: 12px var(--mono); color: var(--text-2); white-space: nowrap; }
 
 .card {

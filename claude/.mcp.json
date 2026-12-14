@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "tasks": {
+      "command": "npx",
+      "args": ["-y", "github:Maros774/tasks#v0.2.0", "mcp"]
+    }
+  }
+}

@@ -6,10 +6,12 @@ import {
   VERDICT_WORD,
   YOUR_MOVE,
   act,
+  edgeOf,
   labelTone,
   prTone,
   short,
   taskTone,
+  today,
 } from "/model.mjs";
 
 const app = document.getElementById("app");
@@ -83,6 +85,37 @@ function person(login) {
   return { name: login, initials: login.slice(0, 2).toUpperCase() };
 }
 
+/** A repository's chip, in the colour the config gives it. */
+function chip(label) {
+  const color = state.repoColors?.[label];
+  return h("span", { class: "chip", style: color ? { color, borderColor: edgeOf(color) } : {} }, label);
+}
+
+/** The day's TODO list: a tap ticks an item; undone items from earlier days say since when. */
+function todoRow(todo) {
+  const tick = async () => {
+    const response = await fetch("/api/action", {
+      method: "POST",
+      headers: { "x-tasks": "1", "content-type": "application/json" },
+      body: JSON.stringify({ action: "todo-done", id: todo.id, done: !todo.done }),
+    }).catch(() => undefined);
+    if (!response?.ok) showProblem("Nepodarilo sa uložiť, skús znova.");
+  };
+  const [, month, day] = String(todo.day ?? "").split("-").map(Number);
+  return h(
+    "li",
+    { class: `todo${todo.done ? " done" : ""}` },
+    h(
+      "button",
+      { class: "tick", onclick: tick, "aria-label": `${todo.done ? "Znova otvoriť" : "Hotové"}: ${todo.text}` },
+      icon(todo.done ? "check" : "circle", todo.done ? COLORS.ok : COLORS.accent, 18),
+    ),
+    h("span", { class: "text" }, todo.text),
+    todo.day !== state.today && h("span", { class: "since" }, `od ${day}. ${month}.`),
+    todo.repo && chip(todo.repo),
+  );
+}
+
 function taskCard(task) {
   const steps = task.steps ?? [];
   const done = steps.filter((s) => s.done).length;
@@ -90,7 +123,7 @@ function taskCard(task) {
   return h(
     "article",
     { class: `card${task.mine ? " mine" : ""}` },
-    h("div", { class: "card-title" }, task.repo && h("span", { class: "chip" }, task.repo), link(task.url, h("span", { class: "title", title: task.title }, task.title))),
+    h("div", { class: "card-title" }, task.repo && chip(task.repo), link(task.url, h("span", { class: "title", title: task.title }, task.title))),
     steps.length > 0 &&
       h("div", { class: "bar", role: "img", "aria-label": `${done} z ${steps.length} krokov hotových` }, h("span", { style: { width: `${(done / steps.length) * 100}%` } })),
     steps.length > 0 &&
@@ -125,7 +158,7 @@ function prRow(pr) {
       "div",
       { class: "body" },
       link(pr.url, h("span", { class: "title" }, h("span", { class: "num" }, `#${pr.number}`), " ", short(pr.title))),
-      h("div", { class: "meta" }, h("span", { class: "chip" }, pr.repo), h("span", {}, `${person(pr.author).name} ·`), h("span", { class: `move${pr.mine ? " strong" : ""}`, style: tone ? { color: tone } : {} }, move)),
+      h("div", { class: "meta" }, chip(pr.repo), h("span", {}, `${person(pr.author).name} ·`), h("span", { class: `move${pr.mine ? " strong" : ""}`, style: tone ? { color: tone } : {} }, move)),
     ),
     h("span", { class: "marks" }, icon(ciName, ciColor, 20, CI_WORD[pr.ci]), faces(pr)),
     h(
@@ -151,7 +184,7 @@ function issueRow(issue) {
       h(
         "div",
         { class: "meta" },
-        h("span", { class: "chip" }, issue.repo),
+        chip(issue.repo),
         issue.labels.length === 0
           ? h("span", {}, "bez labelu")
           : h("span", { class: "move" }, issue.labels.map((l, i) => h("span", { style: labelTone(l) ? { color: labelTone(l) } : {} }, `${i ? " · " : ""}${l}`))),
@@ -192,6 +225,8 @@ function folded(group) {
 
 function render() {
   const { board, github } = state;
+  const todos = state.todos ?? [];
+  const todosDone = todos.filter((t) => t.done).length;
   const onlyMine = view.filter === "me";
   const mineCount = board.filter((t) => t.mine).length + github.prs.filter((p) => p.mine).length;
   const allCount = board.length + github.prs.length;
@@ -229,7 +264,13 @@ function render() {
       ),
     ),
     github.error && h("p", { class: "error" }, `GitHub: ${github.error}`),
+    state.todosError && h("p", { class: "error" }, state.todosError),
     h("div", { class: "segmented", role: "group", "aria-label": "Filter" }, segment("me", "Na mne", mineCount), segment("all", "Všetko", allCount)),
+
+    h("h2", { class: "heading accent" }, h("span", {}, "Dnes"), h("span", {}, `${todosDone}/${todos.length}`)),
+    todos.length > 0 &&
+      h("div", { class: "bar", role: "img", "aria-label": `${todosDone} z ${todos.length} hotových` }, h("span", { style: { width: `${(todosDone / todos.length) * 100}%` } })),
+    todos.length === 0 ? h("p", { class: "hint" }, "Na dnes nič.") : h("ul", { class: "todos" }, todos.map(todoRow)),
 
     heading("Teraz", now.length),
     now.length === 0 ? h("p", { class: "hint" }, board.length === 0 ? "Zatiaľ žiadne tasky. Agent ich sem pridá cez nástroj tasks." : "Teraz nič.") : now.map(taskCard),
@@ -264,6 +305,7 @@ async function load() {
     const response = await fetch("/api/state", { cache: "no-store" });
     if (!response.ok) throw new Error(await response.text());
     state = await response.json();
+    state.today = today();
     render();
   } catch (error) {
     showProblem(error instanceof TypeError ? "Panel je offline: spusti `tasks serve`." : `Tasks: ${error.message}`);

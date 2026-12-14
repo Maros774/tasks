@@ -1,0 +1,11 @@
+{
+  "name": "tasks",
+  "owner": { "name": "Maros774" },
+  "plugins": [
+    {
+      "name": "tasks",
+      "source": "./claude",
+      "description": "The Tasks pane for Claude Code: board, today's list, pull requests and issues, shared with Codex"
+    }
+  ]
+}

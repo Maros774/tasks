@@ -1,0 +1,6 @@
+{
+  "name": "tasks",
+  "version": "0.2.0",
+  "description": "A pane beside the chat with the task board, today's list, pull requests and issues, shared with Codex through the tasks MCP server",
+  "types": "./types/index.d.ts"
+}

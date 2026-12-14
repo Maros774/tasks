@@ -5,7 +5,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { applyAction } from "./model.mjs";
+import { applyAction, applyTodoAction, rollTodos, today } from "./model.mjs";
 
 export const home = () => process.env.TASKS_HOME ?? join(homedir(), ".tasks");
 const file = (name) => join(home(), name);
@@ -68,6 +68,8 @@ export const DEFAULT_CONFIG = {
   repoAliases: {},
   /** Names and initials for GitHub logins, e.g. { "octocat": { "name": "Mona", "initials": "MO" } }. */
   people: {},
+  /** Colours of the repository chips by label, e.g. { "platform": "#2dd4bf" }. */
+  repoColors: {},
   /** How often GitHub is read, in minutes. */
   syncMinutes: 3,
 };
@@ -98,6 +100,8 @@ async function writeJson(name, value, folder = home()) {
   await rename(temporary, file(name));
 }
 
+const COLOR = /^#[0-9a-f]{6}$/iu;
+
 export async function readConfig() {
   const config = { ...DEFAULT_CONFIG, ...(await readJson("config.json", {})) };
   if (!Number.isInteger(config.port) || config.port < 1 || config.port > 65535) {
@@ -109,21 +113,39 @@ export async function readConfig() {
   if (typeof config.syncMinutes !== "number" || !Number.isFinite(config.syncMinutes) || config.syncMinutes < 1 || config.syncMinutes > 1440) {
     throw new Error("config.json: syncMinutes must be a number from 1 to 1440");
   }
-  for (const key of ["people", "repoAliases"]) {
+  for (const key of ["people", "repoAliases", "repoColors"]) {
     if (typeof config[key] !== "object" || config[key] === null || Array.isArray(config[key])) {
       throw new Error(`config.json: ${key} must be an object`);
     }
+  }
+  if (Object.values(config.repoColors).some((color) => typeof color !== "string" || !COLOR.test(color))) {
+    throw new Error('config.json: repoColors must map labels to colours like "#2dd4bf"');
   }
   return config;
 }
 
 export const writeConfig = (config) => writeJson("config.json", config);
-/** Refuses a board of another shape, so the next change cannot overwrite what is in it. */
+/**
+ * The tasks (board.json) and the day's TODO list (todos.json, rolled to today). The day list
+ * has its own file, so an older tasks (0.1.0), which writes board.json as { tasks } alone,
+ * cannot wipe it. Refuses files of another shape, so the next change cannot overwrite them.
+ */
 export async function readBoard() {
   const board = await readJson("board.json", { tasks: [] });
   if (!Array.isArray(board?.tasks)) throw new Error('~/.tasks/board.json has no "tasks" list; fix or move it away');
   return board.tasks;
 }
+/**
+ * The stored day list, finished items of earlier days included. Read on its own: a broken
+ * todos.json stops only the day list, never the board.
+ */
+async function readStoredTodos() {
+  const file = await readJson("todos.json", { todos: [] });
+  if (!Array.isArray(file?.todos)) throw new Error('~/.tasks/todos.json has no "todos" list; fix or move it away');
+  return { todos: file.todos, imported: Array.isArray(file.imported) ? file.imported : [] };
+}
+/** Today's list, as the panel shows it. */
+export const readTodos = async () => rollTodos((await readStoredTodos()).todos, today());
 export const readGithub = () => readJson("github.json", { prs: [], issues: [], me: null, syncedAt: 0, error: null });
 export const writeGithub = (value) => writeJson("github.json", value);
 
@@ -193,7 +215,7 @@ async function withBoardLock(fn) {
     const now = new Date();
     utimes(lock, now, now).catch(() => undefined);
   }, LOCK_HEARTBEAT_MS);
-  const write = (value) => writeJson("board.json", value, mine);
+  const write = (name, value) => writeJson(name, value, mine);
   try {
     return await fn(write);
   } finally {
@@ -207,12 +229,18 @@ async function withBoardLock(fn) {
 /** Applies one tool action to the board on disk. */
 export function changeBoard(input) {
   return withBoardLock(async (write) => {
-    const board = await readBoard();
-    const result = applyAction(board, input);
+    const isTodo = String(input.action).startsWith("todo-");
+    // Each kind of change reads only its own file.
+    const stored = isTodo ? await readStoredTodos() : null;
+    const before = isTodo ? stored.todos : await readBoard();
+    const result = isTodo ? applyTodoAction(before, input, today(), Date.now(), stored.imported) : applyAction(before, input);
     if (result.error) return result;
-    if (result.board !== board) {
+    const changed = isTodo ? result.todos !== before : result.board !== before;
+    if (changed) {
       try {
-        await write({ tasks: result.board });
+        await (isTodo
+          ? write("todos.json", { todos: result.todos, imported: result.imported ?? stored.imported })
+          : write("board.json", { tasks: result.board }));
       } catch (error) {
         // Our lock was taken over: nothing was saved, so the change must not be reported as done.
         if (error.code === "ENOENT") return { error: "another session took the board over while saving; try again" };
